@@ -1,0 +1,16 @@
+# Intermediate MSVC build artifacts
+obj_x86/
+obj_x64/
+*.obj
+*.res
+*.pdb
+*.ilk
+*.exp
+*.lib
+
+# IDE / OS temporary files
+.vs/
+*.user
+*.suo
+Thumbs.db
+Desktop.ini
