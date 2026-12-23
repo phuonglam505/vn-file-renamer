@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo.png" width="128" alt="VN File Renamer Logo" />
+</p>
+
 # VN File Renamer
 
 Phần mềm đổi tên **file và thư mục** hàng loạt viết bằng **C++ / Win32 API thuần** (static CRT `/MT`, không cần cài .NET Framework hay Visual C++ Redistributable).
