@@ -6,6 +6,10 @@
 
 Phần mềm đổi tên **file và thư mục** hàng loạt viết bằng **C++ / Win32 API thuần** (static CRT `/MT`, không cần cài .NET Framework hay Visual C++ Redistributable).
 
+## Giao diện ứng dụng
+
+![Giao diện VN File Renamer](assets/screenshot.png)
+
 ## Tương thích hệ điều hành
 
 - **Windows 11 / Windows 10 / Windows 8.1 / Windows 8** (32-bit & 64-bit)
@@ -52,6 +56,7 @@ Phần mềm đổi tên **file và thư mục** hàng loạt viết bằng **C+
 - `src\main.cpp` — Giao diện Win32 thuần (DPI-aware, Common Controls v6, Drag & Drop).
 - `src\app.manifest`, `src\app.rc`, `src\app.ico` — Manifest giao diện Windows hiện đại, icon ứng dụng đa độ phân giải (`16×16` đến `256×256`) và thông tin tương thích OS.
 - `assets\logo.png` — Logo PNG nền trong suốt độ phân giải cao (`512×512`).
+- `assets\screenshot.png` — Ảnh chụp màn hình giao diện ứng dụng.
 - `tests\test_renamer.cpp` — Bộ kiểm thử tự động (unit test + test thực tế trên ổ đĩa).
 - `build.bat` — Script tự động biên dịch lại cả 2 bản x86 và x64 bằng MSVC Build Tools.
 
