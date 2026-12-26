@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VN File Renamer v1.0 — Đổi Tên Tệp &amp; Thư Mục Hàng Loạt Cho Người Việt</title>
+  <meta name="description" content="Phần mềm đổi tên tệp và thư mục hàng loạt siêu nhẹ (~420 KB, C++ Win32 thuần) cho Windows 7, Server 2008 và Windows 11. Bỏ dấu tiếng Việt NFC/NFD, xóa kí tự đặc biệt, hoa/thường, rút gọn tên, chống trùng tên &amp; Hoàn tác (Undo)." />
+  <meta name="author" content="Hồ Phương Lâm" />
+  <meta name="theme-color" content="#081020" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://phuonglam505.github.io/vn-file-renamer/" />
+  <meta property="og:title" content="VN File Renamer — Đổi tên tệp &amp; thư mục hàng loạt siêu nhẹ (420 KB)" />
+  <meta property="og:description" content="Bỏ dấu tiếng Việt NFC/NFD, xóa kí tự đặc biệt, hoa/thường, rút gọn tên thông minh, xử lý trùng tên &amp; Hoàn tác 1 chạm. Chạy ngay không cần .NET." />
+  <meta property="og:image" content="https://phuonglam505.github.io/vn-file-renamer/assets/screenshot.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <link rel="icon" type="image/png" href="assets/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="bg-orb bg-orb-1" aria-hidden="true"></div>
+  <div class="bg-orb bg-orb-2" aria-hidden="true"></div>
+
+  <!-- Navbar -->
+  <header class="navbar">
+    <div class="container nav-inner">
+      <div class="nav-left">
+        <a href="https://phuonglam505.github.io/" class="hub-pill" title="Quay về trang tổng quát các phần mềm của lamhp">← Kho phần mềm</a>
+        <a href="#top" class="brand">
+          <img src="assets/logo.png" alt="Logo VN File Renamer" width="38" height="38" />
+          <div class="brand-text">
+            <strong>VN File Renamer</strong>
+            <span>v1.0.0 · C++ Win32 · 420 KB</span>
+          </div>
+        </a>
+      </div>
+
+      <nav class="nav-links" aria-label="Điều hướng chính">
+        <a href="#thu-nghiem">Thử đổi tên ngay</a>
+        <a href="#tinh-nang">Tính năng</a>
+        <a href="#huong-dan">Cách dùng</a>
+        <a href="#tai-ve">Tải về</a>
+      </nav>
+
+      <div class="nav-actions">
+        <a href="https://github.com/phuonglam505/vn-file-renamer" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">GitHub</a>
+        <a href="#tai-ve" class="btn btn-primary btn-sm">Tải 420 KB</a>
+        <button class="menu-toggle" id="menuToggle" aria-label="Mở menu" aria-expanded="false">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
+    </div>
+    <div class="mobile-menu" id="mobileMenu" hidden>
+      <a href="https://phuonglam505.github.io/">← Trang tổng quát (phuonglam505.github.io)</a>
+      <a href="#thu-nghiem">Thử đổi tên trực tiếp</a>
+      <a href="#tinh-nang">Tính năng nổi bật</a>
+      <a href="#huong-dan">Hướng dẫn sử dụng</a>
+      <a href="#tai-ve">Tải về (32-bit &amp; 64-bit)</a>
+      <a href="https://github.com/phuonglam505/vn-file-renamer" target="_blank" rel="noopener">Mã nguồn GitHub ↗</a>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="badge-row">
+            <span class="pill pill-blue"><span class="dot"></span> v1.0.0 · Portable 1 tệp ~420 KB</span>
+            <span class="pill pill-gold">Win 7 · Server 2008 · Win 11</span>
+          </div>
+
+          <h1>
+            Đổi Tên Tệp &amp; Thư Mục<br />
+            <span class="text-accent">Hàng Loạt Chuẩn Tiếng Việt</span>
+          </h1>
+
+          <p class="hero-desc">
+            Biên dịch bằng <strong>C++ Win32 API thuần</strong> — chỉ nặng ~420 KB, chạy ngay không cần cài <code>.NET Framework</code> hay Visual C++ Runtime. Bỏ dấu tiếng Việt (NFC/NFD), xóa kí tự đặc biệt, chuyển hoa/thường, rút gọn tên, tự chống trùng tên &amp; <strong>Hoàn tác (Undo) 1 chạm</strong>.
+          </p>
+
+          <div class="hero-cta">
+            <a href="https://github.com/phuonglam505/vn-file-renamer/releases/download/v1.0.0/RenameFile.exe" class="btn btn-primary btn-lg">
+              <span>Tải bản phổ thông (32-bit)</span>
+              <small>420 KB · Mọi Windows</small>
+            </a>
+            <a href="https://github.com/phuonglam505/vn-file-renamer/releases/download/v1.0.0/RenameFile_x64.exe" class="btn btn-outline btn-lg">
+              <span>Tải bản 64-bit thuần</span>
+              <small>488 KB</small>
+            </a>
+          </div>
+
+          <div class="kpi-strip">
+            <div class="kpi">
+              <strong>420 KB</strong>
+              <span>Không cần .NET / Runtime</span>
+            </div>
+            <div class="kpi">
+              <strong>NFC &amp; NFD</strong>
+              <span>Chuẩn cả file từ macOS / Drive</span>
+            </div>
+            <div class="kpi">
+              <strong>Undo 1 chạm</strong>
+              <span>An toàn dữ liệu tuyệt đối</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-preview">
+          <figure class="preview-card" id="heroPreviewCard">
+            <img src="assets/screenshot.png" alt="Giao diện phần mềm VN File Renamer trên Windows" />
+            <figcaption>
+              <div>
+                <strong>Giao diện Win32 sắc nét · Xem trước theo thời gian thực</strong>
+                <span>Nhấp vào ảnh để phóng to độ phân giải đầy đủ</span>
+              </div>
+              <span class="zoom-tag">Phóng to ↗</span>
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Live Renamer Simulator -->
+    <section class="section section-alt" id="thu-nghiem">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">Trải nghiệm trực tiếp trên trình duyệt</span>
+          <h2>Thử Quy Tắc Đổi Tên Hàng Loạt Ngay Tại Đây</h2>
+          <p>Bật/tắt các tùy chọn bên dưới hoặc nhập thêm tên tệp tiếng Việt của riêng bạn để xem trước kết quả tức thì giống hệt trong phần mềm.</p>
+        </div>
+
+        <div class="sim-card">
+          <div class="sim-controls">
+            <label class="chk"><input type="checkbox" id="optStripVn" checked /> <span>Bỏ dấu tiếng Việt (gồm đ/Đ)</span></label>
+            <label class="chk"><input type="checkbox" id="optStripSpec" checked /> <span>Xóa kí tự đặc biệt</span></label>
+            <label class="chk"><input type="checkbox" id="optLowerExt" checked /> <span>Đuôi file chữ thường</span></label>
+
+            <div class="ctrl-group">
+              <label for="optSep">Thay bằng:</label>
+              <select id="optSep">
+                <option value="_" selected>Gạch dưới (_)</option>
+                <option value="-">Gạch ngang (-)</option>
+                <option value=" ">Khoảng trắng ( )</option>
+                <option value="">Nối liền</option>
+              </select>
+            </div>
+
+            <div class="ctrl-group">
+              <label for="optCase">Chữ hoa/thường:</label>
+              <select id="optCase">
+                <option value="keep" selected>Giữ nguyên</option>
+                <option value="lower">chữ thường</option>
+                <option value="upper">CHỮ IN HOA</option>
+                <option value="title">Viết Hoa Từng Từ</option>
+                <option value="sentence">Viết hoa đầu câu</option>
+              </select>
+            </div>
+
+            <div class="ctrl-group">
+              <label class="chk"><input type="checkbox" id="optTrunc" /> <span>Rút gọn tối đa:</span></label>
+              <input type="number" id="optMaxLen" min="8" max="80" value="32" />
+              <span class="unit">kí tự</span>
+            </div>
+          </div>
+
+          <div class="sim-add">
+            <input type="text" id="customNameInput" placeholder="Nhập thêm tên file hoặc thư mục để thử (VD: Hồ sơ dự thầu #02 - Hà Nội.PDF)..." />
+            <button type="button" class="btn btn-outline btn-sm" id="addCustomBtn">+ Thêm thử</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="resetSampleBtn">Khôi phục mẫu</button>
+          </div>
+
+          <div class="sim-table-wrap">
+            <table class="sim-table">
+              <thead>
+                <tr>
+                  <th>Loại</th>
+                  <th>Tên cũ</th>
+                  <th>Tên mới (Xem trước)</th>
+                  <th>Trạng thái</th>
+                </tr>
+              </thead>
+              <tbody id="simBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features Grid -->
+    <section class="section" id="tinh-nang">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">28 kịch bản kiểm thử tự động</span>
+          <h2>Tính Năng Chuyên Sâu Cho Công Việc Văn Phòng &amp; Hệ Thống</h2>
+          <p>Xử lý trọn vẹn những tình huống "oái oăm" thường gặp khi chuẩn hóa hàng nghìn tệp tiếng Việt trên máy chủ lưu trữ và ổ đĩa dùng chung.</p>
+        </div>
+
+        <div class="feat-grid">
+          <article class="feat-card">
+            <span class="feat-icon">Ă→A</span>
+            <h3>Bỏ dấu tiếng Việt NFC &amp; NFD</h3>
+            <p>Chuyển đổi trọn vẹn mọi nguyên âm có dấu và <code>đ</code>/<code>Đ</code>, xử lý chuẩn cả bảng mã tổ hợp <strong>NFD</strong> thường gặp khi tải file từ macOS hoặc Google Drive.</p>
+          </article>
+
+          <article class="feat-card">
+            <span class="feat-icon">#!</span>
+            <h3>Xóa kí tự đặc biệt &amp; Tránh tên cấm</h3>
+            <p>Loại bỏ dấu câu, kí tự lạ, khoảng trắng thừa; thay bằng <code>_</code>, <code>-</code>, khoảng trắng hoặc nối liền. Tự bảo vệ khỏi tên cấm Windows (<code>CON</code>, <code>PRN</code>, <code>AUX</code>, <code>NUL</code>, <code>COM1–9</code>...).</p>
+          </article>
+
+          <article class="feat-card">
+            <span class="feat-icon">Aa</span>
+            <h3>5 Chế độ Chữ hoa / Thường</h3>
+            <p>Hỗ trợ <em>Giữ nguyên</em>, <code>chữ thường</code>, <code>CHỮ IN HOA</code>, <code>Viết Hoa Từng Từ</code> và <code>Viết hoa đầu câu</code>. Không tách nhầm thư mục có dấu chấm như <code>v1.2.3</code>.</p>
+          </article>
+
+          <article class="feat-card">
+            <span class="feat-icon">✂</span>
+            <h3>Rút gọn tên thông minh</h3>
+            <p>Giới hạn độ dài phần tên gốc nhưng <strong>luôn giữ nguyên phần mở rộng <code>.ext</code></strong> với 3 kiểu: cắt cuối ưu tiên nguyên từ, cắt đúng số kí tự, hoặc giữ phần đầu &amp; cuối (mã số, ngày tháng).</p>
+          </article>
+
+          <article class="feat-card">
+            <span class="feat-icon">📁</span>
+            <h3>Chống trùng tên &amp; Đệ quy thư mục</h3>
+            <p>Tự động gắn hậu tố <code>_1</code>, <code>_2</code> ngay khi xem trước; đổi tên đệ quy từ cấp sâu trở ra; đổi tên chỉ khác hoa/thường an toàn 2 bước trên NTFS/SMB; hỗ trợ đường dẫn dài <code>\\?\</code>.</p>
+          </article>
+
+          <article class="feat-card">
+            <span class="feat-icon">↩</span>
+            <h3>Hoàn tác (Undo) 1 chạm</h3>
+            <p>Lưu lịch sử đợt đổi tên gần nhất và khôi phục nguyên trạng toàn bộ tên tệp &amp; thư mục ban đầu chỉ với một cú nhấp chuột nếu bạn đổi ý.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quick Guide & Download -->
+    <section class="section section-alt" id="huong-dan">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">Đơn giản · Trực quan · An toàn</span>
+          <h2>4 Bước Sử Dụng Nhanh</h2>
+        </div>
+
+        <div class="steps-grid">
+          <div class="step-card">
+            <span class="step-num">01</span>
+            <h3>Mở &amp; Kéo thả</h3>
+            <p>Chạy <code>RenameFile.exe</code>, bấm <strong>Chọn thư mục...</strong> hoặc kéo thả trực tiếp thư mục / tệp vào cửa sổ.</p>
+          </div>
+          <div class="step-card">
+            <span class="step-num">02</span>
+            <h3>Chọn quy tắc</h3>
+            <p>Tích chọn bỏ dấu, bỏ kí tự đặc biệt, hoa/thường, rút gọn tên và tùy chọn <em>Bao gồm thư mục con</em>.</p>
+          </div>
+          <div class="step-card">
+            <span class="step-num">03</span>
+            <h3>Xem trước trực tiếp</h3>
+            <p>Kiểm tra cột <strong>Tên mới (Xem trước)</strong> và <strong>Trạng thái</strong>; có thể bỏ tick các mục không muốn đổi.</p>
+          </div>
+          <div class="step-card">
+            <span class="step-num">04</span>
+            <h3>Thực thi hoặc Undo</h3>
+            <p>Bấm <strong>Thực hiện đổi tên</strong>. Nếu muốn quay lại tên cũ, chỉ cần bấm <strong>Hoàn tác (Undo)</strong>.</p>
+          </div>
+        </div>
+
+        <div class="dl-grid" id="tai-ve">
+          <div class="dl-card dl-featured">
+            <span class="dl-tag">Khuyên dùng · Tương thích rộng nhất</span>
+            <h3>Bản phổ thông 32-bit (<code>RenameFile.exe</code>)</h3>
+            <p>Chạy tốt trên <strong>tất cả Windows 32-bit &amp; 64-bit</strong> từ Windows Server 2008, Windows 7 đến Windows 10/11 — không cần cài đặt <code>.NET Framework</code>.</p>
+            <div class="dl-actions">
+              <a href="https://github.com/phuonglam505/vn-file-renamer/releases/download/v1.0.0/RenameFile.exe" class="btn btn-primary btn-lg">
+                <span>Tải RenameFile.exe</span>
+                <small>~420 KB</small>
+              </a>
+            </div>
+          </div>
+
+          <div class="dl-card">
+            <span class="dl-tag tag-soft">64-bit Native</span>
+            <h3>Bản 64-bit thuần (<code>RenameFile_x64.exe</code>)</h3>
+            <p>Dành cho Windows Server 2008 x64, Windows 7 x64, Windows 10/11 x64 — biên dịch tĩnh MSVC (<code>/MT</code>), khởi chạy tức thì.</p>
+            <div class="dl-actions">
+              <a href="https://github.com/phuonglam505/vn-file-renamer/releases/download/v1.0.0/RenameFile_x64.exe" class="btn btn-outline btn-lg">
+                <span>Tải RenameFile_x64.exe</span>
+                <small>~488 KB</small>
+              </a>
+              <a href="https://github.com/phuonglam505/vn-file-renamer/releases" target="_blank" rel="noopener" class="btn btn-ghost">Trang Releases ↗</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="assets/logo.png" alt="VN File Renamer" width="36" height="36" />
+        <div>
+          <strong>VN File Renamer</strong>
+          <p>Tác giả: <strong>Hồ Phương Lâm (lamhp)</strong> · <a href="mailto:hophuonglam@outlook.com">hophuonglam@outlook.com</a></p>
+        </div>
+      </div>
+      <div class="footer-links">
+        <a href="https://phuonglam505.github.io/">Trang tổng quát lamhp</a>
+        <a href="https://phuonglam505.github.io/AmLichVietNam/">Âm Lịch Việt Nam</a>
+        <a href="https://phuonglam505.github.io/excel-doctor/">Excel Doctor</a>
+        <a href="https://github.com/phuonglam505/vn-file-renamer" target="_blank" rel="noopener">GitHub Repo</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Lightbox -->
+  <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Xem ảnh phóng to">
+    <button class="lightbox-close" id="lightboxClose" aria-label="Đóng">&times;</button>
+    <div class="lightbox-inner">
+      <img src="assets/screenshot.png" alt="Giao diện VN File Renamer" />
+      <p>Giao diện VN File Renamer v1.0.0 — Xem trước trực tiếp, tự xử lý trùng tên (_1, _2) và Hoàn tác 1 chạm.</p>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
