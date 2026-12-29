@@ -43,7 +43,7 @@ if errorlevel 1 exit /b 1
 cl /nologo /O2 /MT /EHsc /W3 /utf-8 ^
    /DUNICODE /D_UNICODE /DWINVER=0x0600 /D_WIN32_WINNT=0x0600 ^
    /Foobj_x86\ ^
-   src\main.cpp src\renamer.cpp obj_x86\app.res ^
+   src\main.cpp src\renamer.cpp src\updater.cpp obj_x86\app.res ^
    /Fe:bin\RenameFile.exe ^
    /link /SUBSYSTEM:WINDOWS,6.00 /MANIFEST:NO /OPT:REF /OPT:ICF
 if errorlevel 1 exit /b 1
@@ -71,7 +71,7 @@ if errorlevel 1 exit /b 1
 cl /nologo /O2 /MT /EHsc /W3 /utf-8 ^
    /DUNICODE /D_UNICODE /DWINVER=0x0600 /D_WIN32_WINNT=0x0600 ^
    /Foobj_x64\ ^
-   src\main.cpp src\renamer.cpp obj_x64\app.res ^
+   src\main.cpp src\renamer.cpp src\updater.cpp obj_x64\app.res ^
    /Fe:bin\RenameFile_x64.exe ^
    /link /SUBSYSTEM:WINDOWS,6.00 /MANIFEST:NO /OPT:REF /OPT:ICF
 if errorlevel 1 exit /b 1

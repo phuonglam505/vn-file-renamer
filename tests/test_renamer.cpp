@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "../src/renamer.h"
+#include "../src/updater.h"
 
 static int g_passed = 0;
 static int g_failed = 0;
@@ -235,6 +236,59 @@ int wmain() {
         AssertTrue(Exists(root + L"\\Thư mục #1 (Mới)\\Tài liệu mật @2026.docx"), "Undo restored nested folder and file");
 
         RemoveTree(root);
+    }
+
+    // 9. Auto-updater unit & live GitHub verification tests
+    {
+        using namespace updater;
+
+        AssertEq(NormalizeVersionString(L"v1.1.0"), L"1.1.0", "NormalizeVersionString v1.1.0");
+        AssertEq(NormalizeVersionString(L"  V2.10.3 \r\n"), L"2.10.3", "NormalizeVersionString V2.10.3");
+
+        AssertTrue(CompareVersions(L"1.0.0", L"1.1.0") < 0, "CompareVersions 1.0.0 < 1.1.0");
+        AssertTrue(CompareVersions(L"v1.10.0", L"v1.2.9") > 0, "CompareVersions 1.10.0 > 1.2.9");
+        AssertTrue(CompareVersions(L"v1.1.0", L"1.1.0.0") == 0, "CompareVersions v1.1.0 == 1.1.0.0");
+
+        std::string sampleJson =
+            "{"
+            "\"html_url\":\"https://github.com/phuonglam505/vn-file-renamer/releases/tag/v1.2.0\","
+            "\"author\":{\"login\":\"phuonglam505\",\"html_url\":\"https://github.com/phuonglam505\"},"
+            "\"tag_name\":\"v1.2.0\","
+            "\"name\":\"VN File Renamer v1.2.0\","
+            "\"assets\":["
+            "{\"name\":\"RenameFile.exe\",\"browser_download_url\":\"https://github.com/phuonglam505/vn-file-renamer/releases/download/v1.2.0/RenameFile.exe\"},"
+            "{\"name\":\"RenameFile_x64.exe\",\"browser_download_url\":\"https://github.com/phuonglam505/vn-file-renamer/releases/download/v1.2.0/RenameFile_x64.exe\"}"
+            "],"
+            "\"body\":\"## B\\u1ea3n c\\u1eadp nh\\u1eadt m\\u1edbi\\n- T\\u1ef1 \\u0111\\u1ed9ng c\\u1eadp nh\\u1eadt\""
+            "}";
+
+        ReleaseInfo r32, r64;
+        AssertTrue(ParseGitHubReleaseJson(sampleJson, false, r32), "ParseGitHubReleaseJson x86");
+        AssertEq(r32.latestVersion, L"1.2.0", "Parsed latestVersion 1.2.0");
+        AssertEq(r32.releaseTitle, L"VN File Renamer v1.2.0", "Parsed top-level releaseTitle");
+        AssertEq(r32.htmlUrl, L"https://github.com/phuonglam505/vn-file-renamer/releases/tag/v1.2.0", "Parsed top-level htmlUrl");
+        AssertEq(r32.downloadUrl, L"https://github.com/phuonglam505/vn-file-renamer/releases/download/v1.2.0/RenameFile.exe", "Picked x86 EXE URL");
+        AssertTrue(r32.releaseNotes.find(L"Tự động cập nhật") != std::wstring::npos, "Parsed Unicode escaped body after assets");
+
+        AssertTrue(ParseGitHubReleaseJson(sampleJson, true, r64), "ParseGitHubReleaseJson x64");
+        AssertEq(r64.downloadUrl, L"https://github.com/phuonglam505/vn-file-renamer/releases/download/v1.2.0/RenameFile_x64.exe", "Picked x64 EXE URL");
+
+        // PE validator check: reject fake/small file, accept real compiled bin\RenameFile.exe
+        wchar_t tempPath[MAX_PATH] = { 0 };
+        GetTempPathW(MAX_PATH, tempPath);
+        std::wstring fakeExe = std::wstring(tempPath) + L"fake_not_pe.exe";
+        CreateEmptyFile(fakeExe);
+        AssertTrue(!IsValidPeExecutableFile(fakeExe), "Rejects invalid/empty fake .exe");
+        DeleteFileW(fakeExe.c_str());
+
+        AssertTrue(IsValidPeExecutableFile(L"bin\\RenameFile.exe"), "Accepts real compiled bin\\RenameFile.exe");
+        AssertTrue(IsValidPeExecutableFile(L"bin\\RenameFile_x64.exe"), "Accepts real compiled bin\\RenameFile_x64.exe");
+
+        // Live GitHub end-to-end check against phuonglam505/vn-file-renamer
+        ReleaseInfo liveOlder = CheckForUpdates(L"0.9.0", false);
+        AssertTrue(liveOlder.checkSucceeded, "Live GitHub checkSucceeded for simulated v0.9.0");
+        AssertTrue(liveOlder.hasUpdate, "Live GitHub detects newer version than v0.9.0");
+        AssertTrue(liveOlder.downloadUrl.find(L"RenameFile.exe") != std::wstring::npos, "Live GitHub resolved RenameFile.exe download URL");
     }
 
     wprintf(L"\nTests completed: %d passed, %d failed.\n", g_passed, g_failed);

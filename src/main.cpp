@@ -19,12 +19,15 @@
 #include <shellapi.h>
 #include <shlobj.h>
 #include <objbase.h>
+#include <process.h>
 
 #include <sstream>
 #include <string>
 #include <vector>
 
+#include "version.h"
 #include "renamer.h"
+#include "updater.h"
 
 #pragma comment(lib, "comctl32.lib")
 #pragma comment(lib, "shell32.lib")
@@ -66,6 +69,7 @@ enum ControlId {
     IDC_BTN_SELECT_ALL = 140,
     IDC_BTN_DESELECT_ALL = 141,
     IDC_LBL_HINT = 142,
+    IDC_BTN_UPDATE = 143,
 
     IDC_LIST_PREVIEW = 150,
 
@@ -73,6 +77,12 @@ enum ControlId {
     IDC_BTN_UNDO = 161,
     IDC_BTN_RENAME = 162,
     IDC_STATUSBAR = 163
+};
+
+enum AppMessages {
+    WM_APP_UPDATE_CHECK_DONE  = WM_APP + 10,
+    WM_APP_UPDATE_DL_PROGRESS = WM_APP + 11,
+    WM_APP_UPDATE_DL_DONE     = WM_APP + 12
 };
 
 struct AppState {
@@ -88,7 +98,7 @@ struct AppState {
     HWND chkVietnamese, chkSpecial, lblSep, cmbSep, chkLowerExt;
     HWND lblCase, cmbCase, chkShorten, editMaxLen, spinMaxLen, lblChars, cmbShorten;
     HWND lblScope, cmbScope, chkSubfolders, chkOnlyChanged;
-    HWND btnSelectAll, btnDeselectAll, lblHint;
+    HWND btnSelectAll, btnDeselectAll, lblHint, btnUpdate;
     HWND listPreview;
     HWND lblSummary, btnUndo, btnRename, statusBar;
 
@@ -101,6 +111,8 @@ struct AppState {
     std::vector<renamer::UndoEntry> lastUndo;
     bool populatingList;
     bool updatingControls;
+    bool updateBusy;
+    std::wstring pendingUpdateTag;
 
     AppState()
         : hInst(NULL), hwndMain(NULL), hFont(NULL), hFontBold(NULL), dpi(96)
@@ -109,10 +121,11 @@ struct AppState {
         , chkVietnamese(NULL), chkSpecial(NULL), lblSep(NULL), cmbSep(NULL), chkLowerExt(NULL)
         , lblCase(NULL), cmbCase(NULL), chkShorten(NULL), editMaxLen(NULL), spinMaxLen(NULL), lblChars(NULL), cmbShorten(NULL)
         , lblScope(NULL), cmbScope(NULL), chkSubfolders(NULL), chkOnlyChanged(NULL)
-        , btnSelectAll(NULL), btnDeselectAll(NULL), lblHint(NULL)
+        , btnSelectAll(NULL), btnDeselectAll(NULL), lblHint(NULL), btnUpdate(NULL)
         , listPreview(NULL)
         , lblSummary(NULL), btnUndo(NULL), btnRename(NULL), statusBar(NULL)
         , usingDroppedFiles(false), populatingList(false), updatingControls(false)
+        , updateBusy(false)
     {}
 };
 
@@ -507,6 +520,323 @@ void OnDropFiles(HDROP hDrop) {
     RescanSource();
 }
 
+// --- GitHub Auto-Update Async Workers & UI Handlers ---
+
+bool IsCurrentBuild64Bit() {
+#ifdef _WIN64
+    return true;
+#else
+    return false;
+#endif
+}
+
+struct CheckUpdateTaskArgs {
+    HWND hwnd;
+    bool manual;
+    bool cleanupOnly;
+};
+
+struct DownloadUpdateTaskArgs {
+    HWND hwnd;
+    std::wstring downloadUrl;
+    std::wstring tempFilePath;
+    std::wstring latestVersion;
+    std::wstring tagName;
+    std::wstring htmlUrl;
+    DWORD lastTick;
+};
+
+struct DownloadUpdateDonePayload {
+    bool succeeded;
+    std::wstring tempFilePath;
+    std::wstring latestVersion;
+    std::wstring tagName;
+    std::wstring htmlUrl;
+    std::wstring errorMessage;
+};
+
+unsigned __stdcall CheckUpdateThreadProc(void* param) {
+    CheckUpdateTaskArgs* args = static_cast<CheckUpdateTaskArgs*>(param);
+    HWND hwnd = args->hwnd;
+    bool manual = args->manual;
+    bool cleanupOnly = args->cleanupOnly;
+    delete args;
+
+    // Always clean up any "<exe>.old" left over from a previous self-update
+    updater::CleanupOldExecutable();
+    if (cleanupOnly) {
+        return 0;
+    }
+
+    if (!manual) {
+        // Brief startup delay so main window opens and renders instantaneously
+        for (int i = 0; i < 12; ++i) {
+            if (!IsWindow(hwnd)) return 0;
+            Sleep(100);
+        }
+    }
+
+    if (!IsWindow(hwnd)) return 0;
+
+    updater::ReleaseInfo* info = new updater::ReleaseInfo(
+        updater::CheckForUpdates(APP_VERSION_STR_W, IsCurrentBuild64Bit()));
+
+    if (!IsWindow(hwnd) || !PostMessageW(hwnd, WM_APP_UPDATE_CHECK_DONE, manual ? 1 : 0, reinterpret_cast<LPARAM>(info))) {
+        delete info;
+    }
+    return 0;
+}
+
+bool OnDownloadProgressThunk(DWORD bytesRead, DWORD totalBytes, void* userData) {
+    DownloadUpdateTaskArgs* args = static_cast<DownloadUpdateTaskArgs*>(userData);
+    if (!IsWindow(args->hwnd)) return false;
+
+    DWORD now = GetTickCount();
+    if (now - args->lastTick >= 80 || (totalBytes > 0 && bytesRead >= totalBytes)) {
+        args->lastTick = now;
+        PostMessageW(args->hwnd, WM_APP_UPDATE_DL_PROGRESS, static_cast<WPARAM>(bytesRead), static_cast<LPARAM>(totalBytes));
+    }
+    return true;
+}
+
+unsigned __stdcall DownloadUpdateThreadProc(void* param) {
+    DownloadUpdateTaskArgs* args = static_cast<DownloadUpdateTaskArgs*>(param);
+    HWND hwnd = args->hwnd;
+
+    DownloadUpdateDonePayload* done = new DownloadUpdateDonePayload();
+    done->tempFilePath = args->tempFilePath;
+    done->latestVersion = args->latestVersion;
+    done->tagName = args->tagName;
+    done->htmlUrl = args->htmlUrl;
+
+    std::wstring err;
+    done->succeeded = updater::DownloadUpdateFile(
+        args->downloadUrl,
+        args->tempFilePath,
+        &OnDownloadProgressThunk,
+        args,
+        err);
+    done->errorMessage = err;
+
+    delete args;
+
+    if (!IsWindow(hwnd) || !PostMessageW(hwnd, WM_APP_UPDATE_DL_DONE, done->succeeded ? 1 : 0, reinterpret_cast<LPARAM>(done))) {
+        if (!done->tempFilePath.empty()) {
+            DeleteFileW(renamer::ToLongPath(done->tempFilePath).c_str());
+        }
+        delete done;
+    }
+    return 0;
+}
+
+void RestoreUpdateButtonLabel() {
+    if (!g_app.btnUpdate) return;
+    EnableWindow(g_app.btnUpdate, TRUE);
+    if (!g_app.pendingUpdateTag.empty()) {
+        std::wstring lbl = L"Cập nhật " + g_app.pendingUpdateTag + L"!";
+        SetWindowTextW(g_app.btnUpdate, lbl.c_str());
+        SetCtrlFont(g_app.btnUpdate, true);
+    } else {
+        SetWindowTextW(g_app.btnUpdate, L"Kiểm tra cập nhật");
+        SetCtrlFont(g_app.btnUpdate, false);
+    }
+}
+
+void StartUpdateCheck(bool manual, bool cleanupOnly = false) {
+    if (!cleanupOnly && g_app.updateBusy) return;
+
+    CheckUpdateTaskArgs* args = new CheckUpdateTaskArgs();
+    args->hwnd = g_app.hwndMain;
+    args->manual = manual;
+    args->cleanupOnly = cleanupOnly;
+
+    if (!cleanupOnly && manual) {
+        g_app.updateBusy = true;
+        EnableWindow(g_app.btnUpdate, FALSE);
+        SetWindowTextW(g_app.btnUpdate, L"Đang kiểm tra...");
+        SetStatusText(L"Đang kiểm tra phiên bản mới trên GitHub...");
+    }
+
+    uintptr_t hThread = _beginthreadex(NULL, 0, &CheckUpdateThreadProc, args, 0, NULL);
+    if (hThread != 0) {
+        CloseHandle(reinterpret_cast<HANDLE>(hThread));
+    } else {
+        delete args;
+        if (!cleanupOnly && manual) {
+            g_app.updateBusy = false;
+            RestoreUpdateButtonLabel();
+            SetStatusText(L"Không thể tạo luồng kiểm tra cập nhật.");
+        }
+    }
+}
+
+void StartUpdateDownload(const updater::ReleaseInfo& info) {
+    if (g_app.updateBusy) return;
+
+    wchar_t tempDir[MAX_PATH] = { 0 };
+    DWORD tLen = GetTempPathW(MAX_PATH, tempDir);
+    std::wstring baseDir = (tLen > 0 && tLen < MAX_PATH) ? std::wstring(tempDir) : L".\\";
+    std::wostringstream tmpName;
+    tmpName << renamer::NormalizeDirPath(baseDir) << L"\\VNFileRenamer_Update_"
+            << GetCurrentProcessId() << L"_" << GetTickCount() << L".exe";
+
+    DownloadUpdateTaskArgs* args = new DownloadUpdateTaskArgs();
+    args->hwnd = g_app.hwndMain;
+    args->downloadUrl = info.downloadUrl;
+    args->tempFilePath = tmpName.str();
+    args->latestVersion = info.latestVersion;
+    args->tagName = info.tagName;
+    args->htmlUrl = info.htmlUrl;
+    args->lastTick = 0;
+
+    g_app.updateBusy = true;
+    EnableWindow(g_app.btnUpdate, FALSE);
+    SetWindowTextW(g_app.btnUpdate, L"Đang tải về...");
+    SetStatusText(L"Đang tải bản cập nhật " + info.tagName + L" từ GitHub...");
+
+    uintptr_t hThread = _beginthreadex(NULL, 0, &DownloadUpdateThreadProc, args, 0, NULL);
+    if (hThread != 0) {
+        CloseHandle(reinterpret_cast<HANDLE>(hThread));
+    } else {
+        delete args;
+        g_app.updateBusy = false;
+        RestoreUpdateButtonLabel();
+        MessageBoxW(g_app.hwndMain, L"Không thể khởi tạo tiến trình tải bản cập nhật.", L"Cập nhật", MB_OK | MB_ICONERROR);
+    }
+}
+
+std::wstring FormatReleaseNotesPreview(const std::wstring& rawNotes) {
+    if (rawNotes.empty()) return L"";
+    std::wstring cleaned;
+    cleaned.reserve(rawNotes.size());
+    for (size_t i = 0; i < rawNotes.size(); ++i) {
+        wchar_t c = rawNotes[i];
+        if (c == L'\r') continue;
+        if (c == L'*' || c == L'`') continue;
+        // Strip leading markdown '#' headers cleanly
+        if (c == L'#' && (i == 0 || rawNotes[i - 1] == L'\n')) {
+            while (i < rawNotes.size() && (rawNotes[i] == L'#' || rawNotes[i] == L' ')) ++i;
+            if (i < rawNotes.size() && rawNotes[i] != L'\r') {
+                cleaned.push_back(rawNotes[i]);
+            }
+            continue;
+        }
+        cleaned.push_back(c);
+    }
+    const size_t kMaxChars = 520;
+    if (cleaned.size() > kMaxChars) {
+        cleaned = cleaned.substr(0, kMaxChars) + L"...";
+    }
+    return cleaned;
+}
+
+void OnUpdateCheckDone(bool manual, updater::ReleaseInfo* infoPtr) {
+    updater::ReleaseInfo info = *infoPtr;
+    delete infoPtr;
+
+    g_app.updateBusy = false;
+
+    if (!info.checkSucceeded) {
+        RestoreUpdateButtonLabel();
+        if (manual) {
+            SetStatusText(info.errorMessage);
+            std::wostringstream msg;
+            msg << info.errorMessage << L"\n\n"
+                << L"Bạn có muốn mở trang phát hành trên GitHub bằng trình duyệt để kiểm tra và tải thủ công không?";
+            if (MessageBoxW(g_app.hwndMain, msg.str().c_str(), L"Kiểm tra cập nhật", MB_YESNO | MB_ICONWARNING) == IDYES) {
+                ShellExecuteW(g_app.hwndMain, L"open", GITHUB_RELEASES_URL_W, NULL, NULL, SW_SHOWNORMAL);
+            }
+        }
+        return;
+    }
+
+    if (!info.hasUpdate) {
+        g_app.pendingUpdateTag.clear();
+        RestoreUpdateButtonLabel();
+        if (manual) {
+            std::wostringstream msg;
+            msg << L"Bạn đang sử dụng phiên bản mới nhất (v" << APP_VERSION_STR_W << L").";
+            SetStatusText(msg.str());
+            MessageBoxW(g_app.hwndMain, msg.str().c_str(), L"Kiểm tra cập nhật", MB_OK | MB_ICONINFORMATION);
+        }
+        return;
+    }
+
+    // Newer version available!
+    g_app.pendingUpdateTag = info.tagName.empty() ? (L"v" + info.latestVersion) : info.tagName;
+    RestoreUpdateButtonLabel();
+    SetStatusText(L"Đã có phiên bản mới " + g_app.pendingUpdateTag + L" trên GitHub!");
+
+    std::wostringstream prompt;
+    prompt << L"Phát hiện phiên bản mới của VN File Renamer trên GitHub!\n\n"
+           << L"• Phiên bản hiện tại: v" << APP_VERSION_STR_W << L"\n"
+           << L"• Phiên bản mới nhất: " << g_app.pendingUpdateTag << L"\n";
+
+    std::wstring notes = FormatReleaseNotesPreview(info.releaseNotes);
+    if (!notes.empty()) {
+        prompt << L"\nNội dung cập nhật:\n" << notes << L"\n";
+    }
+
+    prompt << L"\nBạn có muốn tự động tải về, cập nhật và khởi động lại ứng dụng ngay bây giờ không?";
+
+    if (MessageBoxW(g_app.hwndMain, prompt.str().c_str(), L"Có bản cập nhật mới", MB_YESNO | MB_ICONINFORMATION) == IDYES) {
+        StartUpdateDownload(info);
+    }
+}
+
+void OnUpdateDownloadProgress(DWORD bytesRead, DWORD totalBytes) {
+    std::wostringstream oss;
+    oss << L"Đang tải bản cập nhật " << g_app.pendingUpdateTag << L"... ";
+    if (totalBytes > 0) {
+        DWORD pct = static_cast<DWORD>((static_cast<unsigned long long>(bytesRead) * 100ULL) / totalBytes);
+        if (pct > 100) pct = 100;
+        oss << pct << L"% (" << (bytesRead / 1024) << L" / " << (totalBytes / 1024) << L" KB)";
+    } else {
+        oss << (bytesRead / 1024) << L" KB";
+    }
+    SetStatusText(oss.str());
+}
+
+void OnUpdateDownloadDone(DownloadUpdateDonePayload* payload) {
+    DownloadUpdateDonePayload res = *payload;
+    delete payload;
+
+    g_app.updateBusy = false;
+
+    if (!res.succeeded) {
+        RestoreUpdateButtonLabel();
+        SetStatusText(L"Tải bản cập nhật thất bại: " + res.errorMessage);
+        std::wostringstream msg;
+        msg << L"Không thể tải tự động bản cập nhật:\n" << res.errorMessage
+            << L"\n\nBạn có muốn mở trang GitHub Releases trên trình duyệt để tải trực tiếp không?";
+        if (MessageBoxW(g_app.hwndMain, msg.str().c_str(), L"Lỗi cập nhật", MB_YESNO | MB_ICONWARNING) == IDYES) {
+            std::wstring url = res.htmlUrl.empty() ? GITHUB_RELEASES_URL_W : res.htmlUrl;
+            ShellExecuteW(g_app.hwndMain, L"open", url.c_str(), NULL, NULL, SW_SHOWNORMAL);
+        }
+        return;
+    }
+
+    SetStatusText(L"Đã tải xong bản cập nhật " + res.tagName + L". Đang áp dụng và khởi động lại...");
+
+    std::wstring applyErr;
+    if (updater::ApplyUpdateAndRestart(res.tempFilePath, res.latestVersion, applyErr)) {
+        // Exit current instance cleanly so the newly launched updated binary takes over
+        DestroyWindow(g_app.hwndMain);
+        return;
+    }
+
+    DeleteFileW(renamer::ToLongPath(res.tempFilePath).c_str());
+    RestoreUpdateButtonLabel();
+    SetStatusText(L"Lỗi áp dụng bản cập nhật: " + applyErr);
+
+    std::wostringstream errMsg;
+    errMsg << applyErr << L"\n\nBạn có muốn mở trang tải bản mới trên GitHub không?";
+    if (MessageBoxW(g_app.hwndMain, errMsg.str().c_str(), L"Cập nhật thất bại", MB_YESNO | MB_ICONERROR) == IDYES) {
+        std::wstring url = res.htmlUrl.empty() ? GITHUB_RELEASES_URL_W : res.htmlUrl;
+        ShellExecuteW(g_app.hwndMain, L"open", url.c_str(), NULL, NULL, SW_SHOWNORMAL);
+    }
+}
+
 void LayoutControls(int width, int height) {
     if (!g_app.listPreview) return;
 
@@ -570,10 +900,14 @@ void LayoutControls(int width, int height) {
     y += grpH + S(8);
 
     // Toolbar above ListView
+    int btnUpdateW = S(142);
     MoveWindow(g_app.btnSelectAll, m, y, S(96), S(24), TRUE);
     MoveWindow(g_app.btnDeselectAll, m + S(102), y, S(96), S(24), TRUE);
+    MoveWindow(g_app.btnUpdate, width - m - btnUpdateW, y, btnUpdateW, S(24), TRUE);
     int hintX = m + S(210);
-    MoveWindow(g_app.lblHint, hintX, y + S(4), width - m - hintX, S(20), TRUE);
+    int hintW = width - m - btnUpdateW - gap - hintX;
+    if (hintW < S(80)) hintW = S(80);
+    MoveWindow(g_app.lblHint, hintX, y + S(4), hintW, S(20), TRUE);
 
     y += S(30);
 
@@ -660,6 +994,7 @@ void CreateChildControls(HWND hwnd) {
     g_app.btnSelectAll = CreateWindowW(L"BUTTON", L"Chọn tất cả", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON | WS_TABSTOP, 0, 0, 0, 0, hwnd, (HMENU)IDC_BTN_SELECT_ALL, hInst, NULL);
     g_app.btnDeselectAll = CreateWindowW(L"BUTTON", L"Bỏ chọn tất cả", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON | WS_TABSTOP, 0, 0, 0, 0, hwnd, (HMENU)IDC_BTN_DESELECT_ALL, hInst, NULL);
     g_app.lblHint = CreateWindowW(L"STATIC", L"Mẹo: Bạn có thể kéo thả trực tiếp thư mục hoặc file vào cửa sổ này.", WS_CHILD | WS_VISIBLE, 0, 0, 0, 0, hwnd, (HMENU)IDC_LBL_HINT, hInst, NULL);
+    g_app.btnUpdate = CreateWindowW(L"BUTTON", L"Kiểm tra cập nhật", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON | WS_TABSTOP, 0, 0, 0, 0, hwnd, (HMENU)IDC_BTN_UPDATE, hInst, NULL);
 
     // Preview ListView
     g_app.listPreview = CreateWindowExW(
@@ -694,7 +1029,7 @@ void CreateChildControls(HWND hwnd) {
         g_app.grpOptions, g_app.chkVietnamese, g_app.chkSpecial, g_app.lblSep, g_app.cmbSep, g_app.chkLowerExt,
         g_app.lblCase, g_app.cmbCase, g_app.chkShorten, g_app.editMaxLen, g_app.lblChars, g_app.cmbShorten,
         g_app.lblScope, g_app.cmbScope, g_app.chkSubfolders, g_app.chkOnlyChanged,
-        g_app.btnSelectAll, g_app.btnDeselectAll, g_app.lblHint,
+        g_app.btnSelectAll, g_app.btnDeselectAll, g_app.lblHint, g_app.btnUpdate,
         g_app.listPreview, g_app.lblSummary, g_app.btnUndo, g_app.statusBar
     };
     for (size_t i = 0; i < sizeof(allCtrls) / sizeof(allCtrls[0]); ++i) {
@@ -855,6 +1190,10 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
                     if (code == BN_CLICKED) OnSelectAll(false);
                     return 0;
 
+                case IDC_BTN_UPDATE:
+                    if (code == BN_CLICKED) StartUpdateCheck(true);
+                    return 0;
+
                 case IDC_BTN_RENAME:
                     if (code == BN_CLICKED) OnExecuteRename();
                     return 0;
@@ -929,6 +1268,21 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             break;
         }
 
+        case WM_APP_UPDATE_CHECK_DONE: {
+            OnUpdateCheckDone(wParam != 0, reinterpret_cast<updater::ReleaseInfo*>(lParam));
+            return 0;
+        }
+
+        case WM_APP_UPDATE_DL_PROGRESS: {
+            OnUpdateDownloadProgress(static_cast<DWORD>(wParam), static_cast<DWORD>(lParam));
+            return 0;
+        }
+
+        case WM_APP_UPDATE_DL_DONE: {
+            OnUpdateDownloadDone(reinterpret_cast<DownloadUpdateDonePayload*>(lParam));
+            return 0;
+        }
+
         case WM_DESTROY: {
             if (g_app.hFont) DeleteObject(g_app.hFont);
             if (g_app.hFontBold) DeleteObject(g_app.hFontBold);
@@ -987,7 +1341,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     HWND hwnd = CreateWindowExW(
         0,
         kClassName,
-        L"VN File Renamer - Đổi tên File & Thư mục (Win7 / Server 2008 / Win11)",
+        L"VN File Renamer v" APP_VERSION_STR_W L" - Đổi tên File & Thư mục (Win7 / Server 2008 / Win11)",
         WS_OVERLAPPEDWINDOW,
         CW_USEDEFAULT, CW_USEDEFAULT, initW, initH,
         NULL, NULL, hInstance, NULL);
@@ -1013,14 +1367,25 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     ShowWindow(hwnd, nCmdShow);
     UpdateWindow(hwnd);
 
-    // If launched with a folder path argument (e.g. dropped onto the EXE)
+    bool justUpdated = false;
+    std::wstring updatedVerStr;
+
+    // Parse command-line arguments: handle "--updated <ver>" and optional folder/file arguments
     if (lpCmdLine && lpCmdLine[0] != L'\0') {
         int argc = 0;
         LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
         if (argv && argc > 1) {
             std::vector<std::wstring> args;
             for (int i = 1; i < argc; ++i) {
-                args.push_back(renamer::NormalizeDirPath(argv[i]));
+                std::wstring arg = argv[i];
+                if (arg == L"--updated") {
+                    justUpdated = true;
+                    if (i + 1 < argc) {
+                        updatedVerStr = argv[++i];
+                    }
+                    continue;
+                }
+                args.push_back(renamer::NormalizeDirPath(arg));
             }
             if (args.size() == 1) {
                 DWORD attrs = GetFileAttributesW(renamer::ToLongPath(args[0]).c_str());
@@ -1034,7 +1399,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
                     SetWindowTextW(g_app.editFolder, args[0].c_str());
                     RescanSource();
                 }
-            } else {
+            } else if (args.size() > 1) {
                 g_app.usingDroppedFiles = true;
                 g_app.droppedPaths = args;
                 SetWindowTextW(g_app.editFolder, L"[Nhiều mục từ dòng lệnh]");
@@ -1042,6 +1407,16 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
             }
             LocalFree(argv);
         }
+    }
+
+    if (justUpdated) {
+        std::wstring verDisp = updatedVerStr.empty() ? APP_VERSION_STR_W : updatedVerStr;
+        SetStatusText(L"Đã tự động cập nhật thành công lên phiên bản v" + verDisp + L"!");
+        // Clean up "<exe>.old" asynchronously in background without re-checking GitHub immediately
+        StartUpdateCheck(false, true);
+    } else {
+        // Silent background check for updates on GitHub (~1.2s after window appears)
+        StartUpdateCheck(false, false);
     }
 
     MSG msg;

@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Phần mềm đổi tên tệp và thư mục hàng loạt dành cho người Việt</strong><br/>
-  Chạy độc lập 1 tệp duy nhất (~420 KB) — Không cần cài đặt .NET Framework hay Visual C++ Runtime
+  Chạy độc lập 1 tệp duy nhất (~466 KB) — Không cần cài đặt .NET Framework hay Visual C++ Runtime
 </p>
 
 <p align="center">
@@ -28,10 +28,10 @@
 
 Tải trực tiếp tại trang **[Phát hành (Releases)](https://github.com/phuonglam505/vn-file-renamer/releases/latest)** — chỉ cần tải về và nhấp đúp để chạy, không cần cài đặt:
 
-| Phiên bản | Tải trực tiếp | Dung lượng | Tương thích |
+| Phiên bản | Tải trực tiếp (Luôn mới nhất) | Dung lượng | Tương thích |
 | :--- | :--- | :---: | :--- |
-| **Bản phổ thông 32-bit** *(Khuyên dùng)* | [RenameFile.exe](https://github.com/phuonglam505/vn-file-renamer/releases/download/v1.0.0/RenameFile.exe) | ~420 KB | **Tất cả Windows 32-bit & 64-bit** từ Windows Server 2008, Windows 7 đến Windows 10/11 |
-| **Bản 64-bit thuần** | [RenameFile_x64.exe](https://github.com/phuonglam505/vn-file-renamer/releases/download/v1.0.0/RenameFile_x64.exe) | ~488 KB | Windows Server 2008 x64, Windows 7 x64, Windows 10/11 x64 |
+| **Bản phổ thông 32-bit** *(Khuyên dùng)* | [RenameFile.exe](https://github.com/phuonglam505/vn-file-renamer/releases/latest/download/RenameFile.exe) | ~466 KB | **Tất cả Windows 32-bit & 64-bit** từ Windows Server 2008, Windows 7 đến Windows 10/11 |
+| **Bản 64-bit thuần** | [RenameFile_x64.exe](https://github.com/phuonglam505/vn-file-renamer/releases/latest/download/RenameFile_x64.exe) | ~550 KB | Windows Server 2008 x64, Windows 7 x64, Windows 10/11 x64 |
 
 > **Lưu ý tương thích máy cũ:** Ứng dụng được biên dịch bằng **C++ Win32 API thuần** kèm thư viện tĩnh (`/MT`, subsystem `6.00`), chạy mượt ngay cả trên **Windows Server 2008** hoặc **Windows 7** sạch chưa cài `.NET Framework`.
 
@@ -48,6 +48,7 @@ Tải trực tiếp tại trang **[Phát hành (Releases)](https://github.com/ph
 | **Xem trước & An toàn dữ liệu** | Bảng xem trước trực tiếp theo thời gian thực với màu sắc phân loại, bộ lọc *Chỉ hiện mục có thay đổi*, chọn/bỏ chọn từng dòng, kéo thả tệp/thư mục trực tiếp vào cửa sổ. |
 | **Xử lý trùng tên & Đệ quy** | Tự động thêm hậu tố `_1`, `_2`, ... khi trùng tên ngay từ màn hình xem trước; hỗ trợ đổi tên đệ quy thư mục con từ cấp sâu trở ra; đổi tên chỉ khác hoa/thường an toàn qua 2 bước trên NTFS/SMB; hỗ trợ đường dẫn dài `\\?\`. |
 | **Hoàn tác (Undo) 1 chạm** | Lưu lịch sử đợt đổi tên gần nhất và cho phép khôi phục nguyên trạng tên cũ chỉ với một lần bấm nút **Hoàn tác (Undo)**. |
+| **Tự động cập nhật từ GitHub** | Tự động kiểm tra ngầm phiên bản mới trên GitHub khi khởi động (hoặc bấm **Kiểm tra cập nhật**), tải trực tiếp qua `WinHTTP` (TLS 1.2+), xác thực chữ ký tệp `.exe` (`MZ`/`PE`), tự thay thế tệp đang chạy và khởi động lại mà không cần bộ cài đặt rời. |
 
 ---
 
@@ -71,13 +72,15 @@ vn-file-renamer/
 │   ├── RenameFile.exe        # Tệp chạy bản 32-bit phổ thông
 │   └── RenameFile_x64.exe    # Tệp chạy bản 64-bit
 ├── src/
+│   ├── version.h             # Định nghĩa phiên bản & cấu hình kho GitHub
 │   ├── renamer.h / .cpp      # Lõi xử lý đổi tên, quét thư mục, chống trùng tên & hoàn tác
+│   ├── updater.h / .cpp      # Lõi tự động kiểm tra, tải và tự cập nhật bản mới từ GitHub (WinHTTP)
 │   ├── main.cpp              # Giao diện Win32 thuần (DPI-aware, Common Controls v6, Drag & Drop)
 │   ├── app.ico               # Biểu tượng ứng dụng đa độ phân giải (16×16 đến 256×256)
 │   ├── app.manifest          # Khai báo giao diện hiện đại & tương thích Windows
 │   └── app.rc                # Tài nguyên biểu tượng & thông tin phiên bản
 ├── tests/
-│   └── test_renamer.cpp      # Bộ kiểm thử tự động (28 kịch bản đơn vị & thực tế trên ổ đĩa)
+│   └── test_renamer.cpp      # Bộ kiểm thử tự động (47 kịch bản đơn vị, ổ đĩa & GitHub API)
 └── build.bat                 # Script tự động biên dịch cả 2 bản x86 và x64 bằng MSVC
 ```
 
